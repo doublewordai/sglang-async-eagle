@@ -290,8 +290,13 @@ class EagleVerifyInputV2Mixin:
 
             # Populate seq_lens_cpu/seq_lens_sum on the verify input so that
             # TBO's split_spec_info can slice the custom_mask correctly.
-            self.seq_lens_cpu = batch.seq_lens_cpu
-            self.seq_lens_sum = int(batch.seq_lens_cpu.sum())
+            # Materialize via D2H from batch.seq_lens (forward stream) instead
+            # of reading batch.seq_lens_cpu — same decoupling as
+            # prepare_for_extend_to_fill_draft_kvcache (precondition for
+            # seq_lens handle mode).
+            seq_lens_cpu = batch.seq_lens.cpu()
+            self.seq_lens_cpu = seq_lens_cpu
+            self.seq_lens_sum = int(seq_lens_cpu.sum())
 
         # Get a forward batch
         batch.forward_mode = (
